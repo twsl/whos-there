@@ -29,7 +29,9 @@
     },
     // Features to add to the dev container. More info: https://containers.dev/features.
     "features": {
-        "ghcr.io/devcontainers/features/docker-in-docker:4": {},
+        "ghcr.io/devcontainers/features/docker-in-docker:4": {
+            "moby": false
+        },
         "ghcr.io/devcontainers/features/github-cli:1": {},
         "ghcr.io/devcontainers/features/git:1": {},
         "ghcr.io/devcontainers-extra/features/ripgrep:1": {},
@@ -93,12 +95,14 @@
                 },
                 "git.enableSmartCommit": true,
                 "git.autofetch": true,
+                "git.addAICoAuthor": "off",
+                "chat.defaultToCopilotHarness": false,
+                "chat.editor.preferCopilotHarness": false,
                 "autoDocstring.docstringFormat": "google-notypes",
                 "autoDocstring.guessTypes": true,
                 "autoDocstring.generateDocstringOnEnter": true,
                 "autoDocstring.startOnNewLine": true,
                 "telemetry.telemetryLevel": "off",
-                "git.addAICoAuthor": "off",
                 "files.eol": "\n",
                 "code-eol.highlightNonDefault": true,
                 "code-eol.highlightExtraWhitespace": true,

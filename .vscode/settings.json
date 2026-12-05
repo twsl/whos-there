@@ -37,12 +37,14 @@
     },
     "git.enableSmartCommit": true,
     "git.autofetch": true,
+    "git.addAICoAuthor": "off",
+    "chat.defaultToCopilotHarness": false,
+    "chat.editor.preferCopilotHarness": false,
     "autoDocstring.docstringFormat": "google-notypes",
     "autoDocstring.guessTypes": true,
     "autoDocstring.generateDocstringOnEnter": true,
     "autoDocstring.startOnNewLine": true,
     "http.proxyStrictSSL": false,
     "telemetry.telemetryLevel": "off",
-    "git.addAICoAuthor": "off",
     "remote.localPortHost": "allInterfaces"
 }

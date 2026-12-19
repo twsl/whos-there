@@ -59,7 +59,7 @@ jobs:
         uses: j178/prek-action@v2
         continue-on-error: true
         env:
-          SKIP: uv-lock
+          SKIP: uv-lock,pre-commit-update
 
       - name: Build dependencies
         run: uv build
@@ -106,7 +106,7 @@ jobs:
         if: ${{ always() && github.event_name == 'pull_request' && github.event.workflow_run.conclusion != 'skipped' && runner.os == 'Linux' }}
 
       - name: Add coverage PR comment
-        uses: marocchino/sticky-pull-request-comment@v3
+        uses: marocchino/sticky-pull-request-comment@v4
         with:
           header: Code Coverage ${{ runner.os }} ${{ matrix.python-version }}
           message: |

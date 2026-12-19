@@ -17,7 +17,7 @@
 [![Semantic Versions](https://img.shields.io/badge/%20%20%F0%9F%93%A6%F0%9F%9A%80-semantic--versions-e10079.svg)](https://github.com/twsl/whos-there/releases)
 [![Copier](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/copier-org/copier/master/img/badge/badge-grayscale-border.json)](https://github.com/copier-org/copier)
 [![SPEC 0 — Minimum Supported Dependencies](https://img.shields.io/badge/SPEC-0-green?labelColor=%23004811&color=%235CA038)](https://scientific-python.org/specs/spec-0000/)
-[![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![License](https://img.shields.io/badge/license-MIT-blue)](https://github.com/twsl/whos-there/blob/main/LICENSE)
 
 The spiritual successor to [knockknock](https://github.com/huggingface/knockknock) for [PyTorch Lightning](https://github.com/Lightning-AI/pytorch-lightning), to get a notification when your training is complete or when it crashes during the process with a single callback.
 
@@ -138,7 +138,7 @@ TelegramSender(chat_id=1234567890, token="XXXXXXX:XXXXXXXXXXXXXXXXXXXXXXXXXXX")
 ## Docs
 
 ```bash
-uv run mkdocs build -f ./mkdocs.yml -d ./_build/
+uv run mkdocs build -f ./mkdocs.yml -d ./_build/ --strict
 ```
 
 ## Conda

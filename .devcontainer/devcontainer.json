@@ -15,6 +15,10 @@
         "--env-file",
         ".env"
     ],
+    "containerEnv": {
+        "TOKSCALE_DEVICE_ID": "${devcontainerId}",
+        "TOKSCALE_DEVICE_NAME": "dev-whos_there"
+    },
     "remoteEnv": {
         "RTK_TELEMETRY_DISABLED": "1",
         "CODEGRAPH_TELEMETRY": "0",

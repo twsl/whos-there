@@ -16,7 +16,7 @@ env:
 jobs:
   copier-update:
     name: Copier Update
-    runs-on: ['ubuntu-latest']
+    runs-on: ["ubuntu-latest"]
     permissions:
       contents: write
       pull-requests: write
@@ -58,8 +58,8 @@ jobs:
 
       - name: Resolve conflicts with incoming changes
         run: |
-          if [[ -n "$(git status --porcelain | grep '^UU')" ]]; then
-            git diff --name-only --diff-filter=U | while read file; do
+          if git status --porcelain | grep -q '^UU'; then
+            git diff --name-only --diff-filter=U | while read -r file; do
               awk '
                 BEGIN { inConflict=0 }
                 /^<<<<<<< /     { inConflict=1; next }
@@ -75,10 +75,10 @@ jobs:
       - name: Check for changes
         id: check_changes
         run: |
-          if [[ -n "$(git status --porcelain)" ]]; then
-            echo "has_changes=true" >> $GITHUB_OUTPUT
+          if git status --porcelain | grep -q .; then
+            echo "has_changes=true" >> "$GITHUB_OUTPUT"
           else
-            echo "has_changes=false" >> $GITHUB_OUTPUT
+            echo "has_changes=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Run uv lock
@@ -88,8 +88,8 @@ jobs:
         id: copier-commit
         run: |
           COMMIT=$(grep '^_commit:' .copier-answers.yml | sed 's/_commit: //')
-          echo "commit=$COMMIT" >> $GITHUB_OUTPUT
-          echo "COPIER_COMMIT=$COMMIT" >> $GITHUB_ENV
+          echo "commit=$COMMIT" >> "$GITHUB_OUTPUT"
+          echo "COPIER_COMMIT=$COMMIT" >> "$GITHUB_ENV"
 
       - name: Run prek
         uses: j178/prek-action@v2

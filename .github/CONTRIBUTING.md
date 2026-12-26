@@ -14,11 +14,20 @@ There are 1,000 ways to do something.
 However, eventually one popular solution becomes standard practice, and everyone follows.
 We try to find the best way to solve a particular problem, and then force our users to use it for readability and simplicity.
 
-### Backward-compatible API
+### API Design
 
-We all hate updating our packages because we don't want to refactor a bunch of stuff.
-Therefore, every change which could break an API is backward compatible with good deprecation warnings.
-
+- Keep public APIs stable and predictable.
+- Minimize refactoring for package users, surface breaking changes clearly
+- Follow semantic versioning.
+- Avoid breaking public APIs. Add deprecation warnings before removal.
+- Treat pre-stable releases as permitted breaking-change periods, but document changes explicitly.
+- Prefer backward-compatible implementations for API changes.
+- Expose one canonical name for each public contract.
+- Do not add aliases, wrapper fields, fallback parameters, or compatibility shims by default.
+- Add compatibility shims only when migration cost justifies them.
+- Mark compatibility shims with clear deprecation notices and removal targets.
+- Update all in-repository consumers during same change.
+- Document intentional breaking changes and migration steps.
 
 ---
 

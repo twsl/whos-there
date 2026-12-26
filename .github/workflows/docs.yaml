@@ -55,7 +55,7 @@ jobs:
       - name: Build MkDocs docs
         env:
           JUPYTER_PLATFORM_DIRS: 1
-        run: uv run mkdocs build -f ./mkdocs.yml -d ./_build/
+        run: uv run mkdocs build -f ./mkdocs.yml -d ./_build/ --strict
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v7

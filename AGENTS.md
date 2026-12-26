@@ -152,25 +152,31 @@ Do not configure a Python environment, it is already set up.
 - Only write comments when they add value beyond the code itself like justifying a design choice or explaining a non-obvious implementation detail
 - Type-annotate all function signatures
 - Use google no-types style docstrings
-- Prefer `pathlib.Path` over `os.path`
 - Prefer dataclasses or `typing.NamedTuple` over plain dicts for structured data
 - No `# type: ignore` without a comment explaining why
 - Use inheritance, interfaces and protocols for good OOP code
+- Prefer `from x import y` imports; never use wildcard imports such as `from x import *`
+- Use f-strings for Python string formatting; do not use printf-style interpolation or `str.format()`
+- Prefer `pathlib.Path` over `os.path`
 
 ### Testing
 
+- **Do not implement super trivial, tautological, vacuous, no-op and always-green tests**
 - Follow arrange-act-assert
 - Use `pytest`; name test files `test_<module>.py`
 - Use `pytest.mark.parametrize` for multiple input cases
 - Use `pytest-mock` only at true external boundaries (filesystem, network, subprocesses) — never mock internal code
 - **Don't test the obvious** — no tests for getters, constructors, or trivial assignments; test behavior, invariants, and error paths
-- Prefer `conftest.py` fixtures over helper modules imported across test files — shared setup belongs in fixtures, not `test_utils.py`
+- Use `conftest.py` fixtures for shared setup and object creation; reserve helper classes or functions for behavior fixtures cannot express
+- Keep reusable support in fixtures or the owning package's private `_testing/` namespace; never import support from `tests/` or add test helper modules
+- Keep `tests/` package-free: do not add `__init__.py` under any test directory
+- Use standalone `test_*` functions; split behavior from large modules into `<module>/test_<topic>.py`
+- Keep tests in the submodule that owns the exercised behavior or library; move fixtures and active support with misplaced tests, and remove empty or unrelated tests
 - Layer tests by scope:
   - **Unit**: pure functions, edge cases, error paths — fast, no I/O
-  - **Integration**: component interactions with real data (e.g., actual COCO annotation dicts, real RLE masks)
-  - **E2E**: full pipeline from raw JSON → evaluation result; run against a known small COCO subset
+  - **Integration**: component interactions with real data
+  - **E2E**: full pipeline from raw input → evaluation result; run against a known small data subsets
 - Tests against real domain data are preferred over hand-crafted stubs when the logic is non-trivial
-- Do not implement super trivial, tautological, vacuous, no-op and always-green tests
 
 ## Git Commit Style
 
@@ -178,6 +184,7 @@ Do not configure a Python environment, it is already set up.
 - Types: `feat`, `fix`, `refactor`, `perf`, `docs`, `test`, `chore`
 - Imperative mood: "Fix bug" not "Fixed bug" or "Fixes bug"
 - Subject: ≤50 chars preferred, 72 hard cap
+- Lowercase unless there are specific terms, classes etc. refered that use capitalization
 - No "This commit does X", "now", "currently", or restating filenames
 
 **Body** — omit when subject is self-explanatory. Include for:

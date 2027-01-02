@@ -10,10 +10,7 @@ indent_style = space
 indent_size = 4
 trim_trailing_whitespace = true
 
-[*.{py,pyi}]
-indent_style = space
-indent_size = 4
-
+# YAML list items are introduced by hyphens, keeping their content consistently indented by 2 spaces.
 [*.{yml,yaml}]
 indent_style = space
 indent_size = 2

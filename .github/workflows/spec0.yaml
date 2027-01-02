@@ -1,0 +1,99 @@
+name: Update SPEC 0 dependencies
+
+on:
+  schedule:
+    - cron: "0 0 3 1,4,7,10 *"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+  pull-requests: write
+
+env:
+  python-version: "3.13"
+
+jobs:
+  update:
+    runs-on: ["ubuntu-latest"]
+    steps:
+
+      - name: Set up Python ${{ env.python-version }}
+        uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.python-version }}
+
+      - name: Verify workflow update token
+        env:
+          PAT: ${{ secrets.PAT }}
+        run: |
+          if [[ -z "$PAT" ]]; then
+            echo "secrets.PAT is required to update GitHub Actions workflows" >&2
+            exit 1
+          fi
+
+      - name: Update SPEC 0 dependency floors
+        uses: scientific-python/spec0-action@v1.6
+        with:
+          create_pr: false
+          project_file_name: pyproject.toml
+
+      - name: Synchronize generated Python settings
+        run: python .github/scripts/sync_spec0.py --mode generated
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: "**/uv.lock"
+
+      - name: Refresh uv lock
+        run: uv lock
+
+      - name: Check for changes
+        id: check_changes
+        run: |
+
+          if git status --porcelain -- \
+            pyproject.toml \
+            uv.lock \
+            poetry.lock \
+            .copier-answers.yml \
+            .github/workflows/build.yaml \
+            .github/workflows/copier.yaml \
+            .github/workflows/release.yaml \
+            .devcontainer/devcontainer.json | grep -q .; then
+            echo "has_changes=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_changes=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run prek
+
+        if: steps.check_changes.outputs.has_changes == 'true'
+
+        uses: j178/prek-action@v2
+        continue-on-error: true
+
+      - name: Create or update PR
+        if: steps.check_changes.outputs.has_changes == 'true'
+        uses: peter-evans/create-pull-request@v8
+        with:
+          commit-message: "chore(deps): update SPEC 0 dependency floors"
+          branch: spec0/update
+          title: "chore(deps): update SPEC 0 dependency floors"
+          body: "This PR updates Python and dependency lower bounds according to the SPEC 0 support schedule."
+          delete-branch: true
+          labels: "dependencies"
+          add-paths: |
+            pyproject.toml
+            **/*.lock
+            .copier-answers.yml
+            .github/workflows/build.yaml
+            .github/workflows/copier.yaml
+            .github/workflows/release.yaml
+            .devcontainer/devcontainer.json
+          token: ${{ secrets.PAT }}

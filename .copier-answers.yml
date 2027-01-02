@@ -1,24 +1,28 @@
 # Changes here will be overwritten by Copier; NEVER EDIT MANUALLY
-_commit: v0.4.5-53-g16c5661
+_commit: v0.4.5-136-g2598337
 _src_path: git+https://github.com/twsl/python-project-template
 author_email: 45483159+twsl@users.noreply.github.com
 author_username: twsl
 copier_auto_update: true
+copier_auto_update_frequency: daily
 copyright_holder: twsl
 copyright_holder_email: 45483159+twsl@users.noreply.github.com
 copyright_license: MIT
 copyright_year: 2024
 custom_install: true
+documentation_url: https://twsl.github.io/whos-there/
 github_runner:
 - ubuntu-latest
 github_runner_clean: true
 github_runner_python_version:
-- '3.12'
+- '3.13'
+homepage_url: https://twsl.github.io/whos-there/
 include_databricks: false
 include_docs: true
 include_notebooks: true
 include_sample_code: false
 line_ending: lf
+os_variant: trixie
 package_manager: uv
 precommit_tool: prek
 primary_branch: main
@@ -28,10 +32,11 @@ project_name: whos_there
 python_package_command_line_name: whos-there
 python_package_distribution_name: whos-there
 python_package_import_name: whos_there
-python_version: '3.12'
+python_version: '3.13'
 repository_name: whos-there
 repository_namespace: twsl
 repository_provider: github.com
+repository_url: https://github.com/twsl/whos-there
 self_signed: false
 type_checker: ty
 use_precommit: true

@@ -2,93 +2,110 @@
 name: Documentation
 
 on:
-  push:
-  pull_request:
-  workflow_dispatch:
+  workflow_run:
+    workflows:
+      - Build
+    types:
+      - completed
+    branches:
+      - "main"
 
-# Sets permissions of the GITHUB_TOKEN to allow deployment to GitHub Pages
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-
-# Allow only one concurrent deployment, skipping runs queued between the run in-progress and latest queued.
-# However, do NOT cancel in-progress runs as we want to allow these production deployments to complete.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
-env:
-  artifacts-name: docs
-  python-version: "3.12"
+  cancel-in-progress: false
 
 jobs:
-  build-docs:
-    name: Build docs
-    runs-on: ["ubuntu-latest"]
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      - name: Free Disk Space
-        uses: twsl/gha-free-disk-space@main
-
-      - name: Set up Python ${{ env.python-version }}
-        uses: actions/setup-python@v7
-        with:
-          python-version: ${{ env.python-version }}
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@v7
-        with:
-          enable-cache: true
-          cache-dependency-glob: "**/uv.lock"
-
-      - name: Install dependencies
-        run: uv sync --all-groups --all-extras --frozen
-
-      - name: Build dependencies
-        run: uv build
-
-      - name: Build MkDocs docs
-        env:
-          JUPYTER_PLATFORM_DIRS: 1
-        run: uv run mkdocs build -f ./mkdocs.yml -d ./_build/
-
-      - name: Upload build artifacts
-        uses: actions/upload-artifact@v7
-        with:
-          name: ${{ env.artifacts-name }}
-          path: ./_build/
-        if: ${{ always() }}
-
   deploy-docs:
     name: Deploy docs
-    needs: build-docs
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      (github.event.workflow_run.event == 'push' ||
+      github.event.workflow_run.event == 'workflow_dispatch')
     permissions:
+      actions: read
+      contents: read
       pages: write
       id-token: write
     runs-on: ["ubuntu-latest"]
-    if: github.ref == 'refs/heads/main'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - name: Validate Build artifact
+        uses: actions/github-script@v9
+        env:
+          BUILD_RUN_ID: ${{ github.event.workflow_run.id }}
+          PRIMARY_BRANCH: "main"
+        with:
+          script: |
+            const runId = Number(process.env.BUILD_RUN_ID);
+            if (!Number.isInteger(runId)) {
+              throw new Error(`Invalid Build run ID: ${process.env.BUILD_RUN_ID}`);
+            }
+
+            const { data: run } = await github.rest.actions.getWorkflowRun({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: runId,
+            });
+            if (run.path !== ".github/workflows/build.yaml") {
+              throw new Error(`Run ${runId} was not created by build.yaml`);
+            }
+            if (run.status !== "completed" || run.conclusion !== "success") {
+              throw new Error(`Run ${runId} did not complete successfully`);
+            }
+            if (
+              run.head_branch !== process.env.PRIMARY_BRANCH ||
+              !["push", "workflow_dispatch"].includes(run.event)
+            ) {
+              throw new Error(
+                `Run ${runId} was not triggered from ${process.env.PRIMARY_BRANCH}`,
+              );
+            }
+
+            const { data: branch } = await github.rest.repos.getBranch({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              branch: process.env.PRIMARY_BRANCH,
+            });
+            if (run.head_sha !== branch.commit.sha) {
+              throw new Error(
+                `Run ${runId} is not for the current ${process.env.PRIMARY_BRANCH} tip`,
+              );
+            }
+
+            const artifacts = await github.paginate(
+              github.rest.actions.listWorkflowRunArtifacts,
+              {
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                run_id: runId,
+                per_page: 100,
+              },
+            );
+            const docsArtifact = artifacts.find(
+              (artifact) => artifact.name === "docs" && !artifact.expired,
+            );
+            if (!docsArtifact) {
+              throw new Error(`Run ${runId} has no active docs artifact`);
+            }
+
       - name: Setup Pages
         uses: actions/configure-pages@v6
 
-      - name: Download Artifacts
+      - name: Download Build artifact
         uses: actions/download-artifact@v8
         with:
-          path: artifacts
+          name: docs
+          path: ${{ runner.temp }}/docs-artifact
+          github-token: ${{ github.token }}
+          run-id: ${{ github.event.workflow_run.id }}
 
-      - name: Upload artifact
+      - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5
         with:
-          # path: artifacts/${{ env.artifacts-name }}/
-          path: artifacts/
+          path: ${{ runner.temp }}/docs-artifact/
 
       - name: Deploy to GitHub Pages
         id: deployment

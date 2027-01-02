@@ -40,12 +40,32 @@
       }
     },
     {
-      "label": "Git: prune",
+      "label": "git: prune",
       "type": "shell",
       "command": "git prune && git submodule foreach --recursive 'git prune'",
       "options": {
         "cwd": "${workspaceFolder}"
       }
+    },
+    {
+      "label": "prek: test",
+      "type": "shell",
+      "command": "${input:prekCommand} run --all-files",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "id": "prekCommand",
+      "type": "pickString",
+      "description": "Run prek with",
+      "options": [
+        "uv run prek",
+        "prek"
+      ],
+      "default": "prek"
     }
   ]
 }

@@ -21,9 +21,8 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        os: [ubuntu-latest, windows-latest]
-        python-version: ['3.12']
-    runs-on: ${{ matrix.os }}
+        python-version: ["3.13"]
+    runs-on: ["ubuntu-latest"]
     defaults:
       run:
         shell: bash
@@ -37,29 +36,15 @@ jobs:
       - name: Free Disk Space
         uses: twsl/gha-free-disk-space@v1
 
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v7
+      - name: Set up project
+        uses: ./.github/actions/setup-python-project
         with:
           python-version: ${{ matrix.python-version }}
 
-      - name: Install uv
-        uses: astral-sh/setup-uv@v7
-        with:
-          enable-cache: true
-          cache-dependency-glob: "**/uv.lock"
-
-      - name: Install dependencies
-        run: uv sync --all-groups --all-extras --frozen
-
-      - name: PyTorch version
-        run: |
-          uv run python -c "import torch; print(torch.__version__)"
-
       - name: Run prek
         uses: j178/prek-action@v2
-        continue-on-error: true
         env:
-          SKIP: uv-lock
+          SKIP: uv-lock,pre-commit-update
 
       - name: Build dependencies
         run: uv build
@@ -103,10 +88,10 @@ jobs:
         uses: juliangruber/read-file-action@v1
         with:
           path: code-coverage-results.md
-        if: ${{ always() && github.event_name == 'pull_request' && github.event.workflow_run.conclusion != 'skipped' && runner.os == 'Linux' }}
+        if: ${{ always() && github.event_name == 'pull_request' && runner.os == 'Linux' }}
 
       - name: Add coverage PR comment
-        uses: marocchino/sticky-pull-request-comment@v3
+        uses: marocchino/sticky-pull-request-comment@v4
         with:
           header: Code Coverage ${{ runner.os }} ${{ matrix.python-version }}
           message: |
@@ -114,7 +99,7 @@ jobs:
             ${{ steps.coverage-file.outputs.content }}
 
             Results for commit ${{ github.sha }}.
-        if: ${{ always() && github.event_name == 'pull_request' && github.event.workflow_run.conclusion != 'skipped' && runner.os == 'Linux' }}
+        if: ${{ always() && github.event_name == 'pull_request' && runner.os == 'Linux' }}
 
       - name: Upload test results
         uses: actions/upload-artifact@v7
@@ -129,4 +114,36 @@ jobs:
           check_name: Test Results ${{ runner.os }} ${{ matrix.python-version }}
           report_individual_runs: true
           files: junit/test-results-${{ runner.os }}-${{ matrix.python-version }}.xml
-        if: ${{ always() && github.event_name == 'pull_request' && github.event.workflow_run.conclusion != 'skipped' && runner.os == 'Linux' }}
+        if: ${{ always() && github.event_name == 'pull_request' && runner.os == 'Linux' }}
+
+
+  build-docs:
+    name: Build docs
+    permissions:
+      contents: read
+    runs-on: ["ubuntu-latest"]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Free Disk Space
+        uses: twsl/gha-free-disk-space@v1
+
+      - name: Set up project
+        uses: ./.github/actions/setup-python-project
+        with:
+          python-version: "3.13"
+
+      - name: Build Zensical docs
+        env:
+          JUPYTER_PLATFORM_DIRS: 1
+        run: uv run zensical build --clean --strict
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: docs
+          path: ./_build/
+          overwrite: true

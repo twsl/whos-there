@@ -7,7 +7,7 @@
         "dockerfile": "Dockerfile",
         "context": "..",
         "args": {
-            "VARIANT": "3.12-trixie"
+            "VARIANT": "3.13-trixie"
         }
     },
     "initializeCommand": "test -f .env || touch .env",
@@ -15,6 +15,10 @@
         "--env-file",
         ".env"
     ],
+    "containerEnv": {
+        "TOKSCALE_DEVICE_ID": "${devcontainerId}",
+        "TOKSCALE_DEVICE_NAME": "dev-whos_there"
+    },
     "remoteEnv": {
         "RTK_TELEMETRY_DISABLED": "1",
         "CODEGRAPH_TELEMETRY": "0",
@@ -23,9 +27,7 @@
         "COPILOT_OTEL_EXPORTER_TYPE": "file",
         "COPILOT_OTEL_FILE_EXPORTER_PATH": "/root/.copilot/otel/copilot-otel.jsonl",
         "UV_SYSTEM_PYTHON": "1",
-        "UV_PROJECT_ENVIRONMENT": "/usr/local",
-        // Disable dynamic versioning during development
-        "UV_DYNAMIC_VERSIONING_BYPASS": "1.0.0"
+        "UV_PROJECT_ENVIRONMENT": "/usr/local"
     },
     // Features to add to the dev container. More info: https://containers.dev/features.
     "features": {
@@ -71,6 +73,7 @@
                 "python.analysis.inlayHints.functionReturnTypes": true,
                 "python.analysis.diagnosticMode": "workspace",
                 "python.sortImports": true,
+                "python.terminal.activateEnvironment": true,
                 "python.testing.autoTestDiscoverOnSaveEnabled": false,
                 "python.testing.unittestEnabled": false,
                 "python.testing.pytestEnabled": true,

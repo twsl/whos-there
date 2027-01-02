@@ -6,12 +6,12 @@ on:
     types: [published]
 
 env:
-  python-version: "3.12"
+  python-version: "3.13"
 
 jobs:
   release:
     name: Release package
-    runs-on: ['ubuntu-latest']
+    runs-on: ["ubuntu-latest"]
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -33,7 +33,7 @@ jobs:
           cache-dependency-glob: "**/uv.lock"
 
       - name: Install dependencies
-        run: uv sync --all-groups --all-extras --frozen
+        run: uv sync --all-groups --all-extras
 
       - name: Build dependencies
         run: uv build

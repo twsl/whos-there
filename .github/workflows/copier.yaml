@@ -2,21 +2,17 @@ name: Copier Template Update
 
 on:
   schedule:
-    - cron: "0 2 * * *"
+    - cron: "20 4 * * *"
   workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  python-version: "3.12"
-  UV_DYNAMIC_VERSIONING_BYPASS: "1.0.0"
-
 jobs:
   copier-update:
     name: Copier Update
-    runs-on: ['ubuntu-latest']
+    runs-on: ["ubuntu-latest"]
     permissions:
       contents: write
       pull-requests: write
@@ -43,7 +39,7 @@ jobs:
           cache-dependency-glob: "**/uv.lock"
 
       - name: Install dependencies
-        run: uv sync --all-groups --all-extras --frozen
+        run: uv sync --all-groups --all-extras
 
       - name: Build dependencies
         run: uv build
@@ -58,8 +54,8 @@ jobs:
 
       - name: Resolve conflicts with incoming changes
         run: |
-          if [[ -n "$(git status --porcelain | grep '^UU')" ]]; then
-            git diff --name-only --diff-filter=U | while read file; do
+          if git status --porcelain | grep -q '^UU'; then
+            git diff --name-only --diff-filter=U | while read -r file; do
               awk '
                 BEGIN { inConflict=0 }
                 /^<<<<<<< /     { inConflict=1; next }
@@ -72,13 +68,141 @@ jobs:
             git diff --name-only --diff-filter=U | xargs git add
           fi
 
+      - name: Run Copier recopy for diff diagnostics
+        id: copier-recopy
+        continue-on-error: true
+        env:
+          PACKAGE_MANAGER: "uv"
+          RECOPY_DIR: ${{ runner.temp }}/copier-recopy
+          UPDATE_DIR: ${{ runner.temp }}/copier-update
+        run: |
+          set -euo pipefail
+
+          cleanup() {
+            git worktree remove --force "$UPDATE_DIR" 2>/dev/null || true
+            git worktree remove --force "$RECOPY_DIR" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+
+          git worktree prune
+          rm -rf "$UPDATE_DIR" "$RECOPY_DIR" copier-diff-artifacts
+          mkdir -p copier-diff-artifacts
+
+          git add -N -A
+          git diff --binary --full-index HEAD -- > "$RUNNER_TEMP/copier-update.patch"
+          git diff --name-only HEAD -- > "$RUNNER_TEMP/copier-update.files"
+
+          UPDATE_FILE_COUNT=$(wc -l < "$RUNNER_TEMP/copier-update.files" | tr -d ' ')
+          if [[ -s "$RUNNER_TEMP/copier-update.patch" ]]; then
+            UPDATE_HAS_CHANGES=true
+          else
+            UPDATE_HAS_CHANGES=false
+          fi
+
+          git worktree add --detach "$UPDATE_DIR" HEAD >/dev/null
+          if [[ "$UPDATE_HAS_CHANGES" == "true" ]]; then
+            git -C "$UPDATE_DIR" apply --3way --index "$RUNNER_TEMP/copier-update.patch"
+          fi
+
+          git worktree add --detach "$RECOPY_DIR" HEAD >/dev/null
+
+          RECOPY_STATUS=success
+          if [[ "$PACKAGE_MANAGER" == "uv" ]]; then
+            if ! (cd "$RECOPY_DIR" && uv run copier recopy --trust -A --defaults --overwrite --vcs-ref=HEAD .); then
+              RECOPY_STATUS=error
+            fi
+          else
+            if ! (cd "$RECOPY_DIR" && poetry run copier recopy --trust -A --defaults --overwrite --vcs-ref=HEAD .); then
+              RECOPY_STATUS=error
+            fi
+          fi
+
+          if [[ "$RECOPY_STATUS" == "success" ]]; then
+            git -C "$RECOPY_DIR" add -N -A
+            git -C "$RECOPY_DIR" diff --binary --full-index HEAD -- > "$RUNNER_TEMP/copier-recopy.patch"
+            git -C "$RECOPY_DIR" diff --name-only HEAD -- > "$RUNNER_TEMP/copier-recopy.files"
+          else
+            : > "$RUNNER_TEMP/copier-recopy.patch"
+            : > "$RUNNER_TEMP/copier-recopy.files"
+          fi
+
+          RECOPY_FILE_COUNT=$(wc -l < "$RUNNER_TEMP/copier-recopy.files" | tr -d ' ')
+          if [[ -s "$RUNNER_TEMP/copier-recopy.patch" ]]; then
+            RECOPY_HAS_CHANGES=true
+          else
+            RECOPY_HAS_CHANGES=false
+          fi
+
+          : > "$RUNNER_TEMP/copier-update-vs-recopy.patch"
+          EXACT_FILE_COUNT=0
+          if [[ "$RECOPY_STATUS" == "success" ]]; then
+            rm -f "$UPDATE_DIR/.git" "$RECOPY_DIR/.git"
+            rm -rf "$UPDATE_DIR/.venv" "$RECOPY_DIR/.venv"
+
+            if git diff --no-index --binary --full-index -- "$UPDATE_DIR" "$RECOPY_DIR" > "$RUNNER_TEMP/copier-update-vs-recopy.patch"; then
+              :
+            else
+              diff_status=$?
+              if [[ $diff_status -ne 1 ]]; then
+                exit "$diff_status"
+              fi
+            fi
+
+            sed -i "s#${UPDATE_DIR}#a#g; s#${RECOPY_DIR}#b#g" "$RUNNER_TEMP/copier-update-vs-recopy.patch"
+            EXACT_FILE_COUNT=$(grep -c '^diff --git ' "$RUNNER_TEMP/copier-update-vs-recopy.patch" || true)
+          fi
+
+          cp "$RUNNER_TEMP/copier-update.patch" copier-diff-artifacts/copier-update.patch
+          cp "$RUNNER_TEMP/copier-recopy.patch" copier-diff-artifacts/copier-recopy.patch
+          cp "$RUNNER_TEMP/copier-update-vs-recopy.patch" copier-diff-artifacts/copier-update-vs-recopy.patch
+
+          {
+            echo "<!-- copier-recopy-diff -->"
+            echo "## Copier Recopy Diagnostics"
+            echo
+            echo "- **Recopy status:** $RECOPY_STATUS"
+            echo "- **Update files:** $UPDATE_FILE_COUNT"
+            echo "- **Recopy files:** $RECOPY_FILE_COUNT"
+            echo "- **Different files:** $EXACT_FILE_COUNT"
+            echo "- **Artifact:** [Full workflow run and diff artifacts](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})"
+            echo
+            if [[ "$RECOPY_STATUS" != "success" ]]; then
+              echo "Recopy did not complete. The existing update result remains authoritative."
+            elif [[ "$UPDATE_HAS_CHANGES" == "false" && "$RECOPY_HAS_CHANGES" == "true" ]]; then
+              echo "The update found no changes, so the recopy result was applied to the primary checkout as a fallback."
+            elif [[ -s "$RUNNER_TEMP/copier-update-vs-recopy.patch" ]]; then
+              echo "<details><summary>Update vs. recopy preview</summary>"
+              echo
+              echo '```diff'
+              sed -n '1,200p' "$RUNNER_TEMP/copier-update-vs-recopy.patch"
+              echo '```'
+              echo
+              echo '</details>'
+            else
+              echo "The update and recopy results are identical."
+            fi
+          } > copier-recopy-comment.md
+
+          {
+            echo "update_has_changes=$UPDATE_HAS_CHANGES"
+            echo "recopy_has_changes=$RECOPY_HAS_CHANGES"
+            echo "recopy_status=$RECOPY_STATUS"
+            echo "update_file_count=$UPDATE_FILE_COUNT"
+            echo "recopy_file_count=$RECOPY_FILE_COUNT"
+            echo "different_file_count=$EXACT_FILE_COUNT"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Use recopy when update has no changes
+        if: steps.copier-recopy.outputs.update_has_changes == 'false' && steps.copier-recopy.outputs.recopy_has_changes == 'true'
+        run: git apply --3way --index "$RUNNER_TEMP/copier-recopy.patch"
+
       - name: Check for changes
         id: check_changes
         run: |
-          if [[ -n "$(git status --porcelain)" ]]; then
-            echo "has_changes=true" >> $GITHUB_OUTPUT
+          if git status --porcelain | grep -q .; then
+            echo "has_changes=true" >> "$GITHUB_OUTPUT"
           else
-            echo "has_changes=false" >> $GITHUB_OUTPUT
+            echo "has_changes=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Run uv lock
@@ -88,8 +212,8 @@ jobs:
         id: copier-commit
         run: |
           COMMIT=$(grep '^_commit:' .copier-answers.yml | sed 's/_commit: //')
-          echo "commit=$COMMIT" >> $GITHUB_OUTPUT
-          echo "COPIER_COMMIT=$COMMIT" >> $GITHUB_ENV
+          echo "commit=$COMMIT" >> "$GITHUB_OUTPUT"
+          echo "COPIER_COMMIT=$COMMIT" >> "$GITHUB_ENV"
 
       - name: Run prek
         uses: j178/prek-action@v2
@@ -97,6 +221,7 @@ jobs:
         if: steps.check_changes.outputs.has_changes == 'true'
 
       - name: Create or update PR
+        id: create-pr
         if: steps.check_changes.outputs.has_changes == 'true'
         uses: peter-evans/create-pull-request@v8
         with:
@@ -107,3 +232,60 @@ jobs:
           delete-branch: true
           labels: "dependencies"
           token: ${{ secrets.PAT }}
+
+      - name: Upload Copier diff artifacts
+        if: ${{ always() && steps.check_changes.outputs.has_changes == 'true' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: copier-recopy-diff-${{ github.run_id }}
+          path: copier-diff-artifacts/
+          if-no-files-found: warn
+
+      - name: Update Copier recopy PR comment
+        if: ${{ always() && steps.check_changes.outputs.has_changes == 'true' }}
+        uses: actions/github-script@v9
+        env:
+          COMMENT_FILE: copier-recopy-comment.md
+        with:
+          github-token: ${{ secrets.PAT }}
+          script: |
+            const fs = require('fs');
+            const marker = '<!-- copier-recopy-diff -->';
+            const prNumber = '${{ steps.create-pr.outputs.pull-request-number }}';
+
+            if (!prNumber) {
+              core.info('No pull request number is available for the recopy comment.');
+              return;
+            }
+
+            let body = `${marker}\n## Copier Recopy Diagnostics\n\nRecopy diagnostics were unavailable for this run.`;
+            if (fs.existsSync(process.env.COMMENT_FILE)) {
+              body = fs.readFileSync(process.env.COMMENT_FILE, 'utf8').trim();
+            }
+
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const issueNumber = Number(prNumber);
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner,
+              repo,
+              issue_number: issueNumber,
+              per_page: 100,
+            });
+            const existing = comments.find((comment) => comment.body?.includes(marker));
+
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner,
+                repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number: issueNumber,
+                body,
+              });
+            }
